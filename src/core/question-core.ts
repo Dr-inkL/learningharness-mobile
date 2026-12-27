@@ -221,6 +221,31 @@ export function normalizeQuizType(raw: unknown): QuizQuestionType | undefined {
 	return v === "predict" ? "predict" : v === "check" ? "check" : undefined;
 }
 
+/** The presentation role of a posed question, shared by native tools and
+ *  trusted plugins. It drives arrival, the reveal gate, the Prediction
+ *  label, and whether reading-thinking applies. */
+export type QuestionRole = "check" | "prediction" | "open";
+
+export type QuestionRoleSubject =
+	| { source: "native"; tool: string; input: unknown; phase: string }
+	| { source: "plugin"; variant: string; input: unknown };
+
+/** One classifier for both question families: teach checks collapse behind
+ *  the reveal, predictions behind the Prediction bar, everything else
+ *  (probe / plan / ask) arrives open when following at the bottom. Native
+ *  records that predate the `type` field carry none — they render as checks. */
+export function questionRole(question: QuestionRoleSubject): QuestionRole {
+	const rawType = (question.input as { type?: unknown } | null | undefined)?.type;
+	if (question.source === "plugin") {
+		if (question.variant !== "teach") return "open";
+		if (rawType === "predict") return "prediction";
+		return rawType === "check" ? "check" : "open";
+	}
+	if (question.tool !== "quiz" && question.tool !== "explain") return "open";
+	if (normalizeQuizType(rawType) === "predict") return "prediction";
+	return question.phase === "teach" ? "check" : "open";
+}
+
 /** The check-reveal law as a pure predicate (owner 2026-10-03; explain
  *  joined 2026-10-09): a teach-phase CHECK collapses behind the "Check your
  *  understanding" reveal. Predictions use a separate default-collapsed
@@ -228,16 +253,36 @@ export function normalizeQuizType(raw: unknown): QuizQuestionType | undefined {
  *  or reading-thinking field. Probe/plan questions and ask remain open.
  *  Records that predate the `type` field carry none — they render as checks. */
 export function questionNeedsReveal(tool: string, rawInput: unknown, phase: string): boolean {
-	if ((tool !== "quiz" && tool !== "explain") || phase !== "teach") return false;
-	return normalizeQuizType((rawInput as { type?: unknown } | null)?.type) !== "predict";
+	return questionRole({ source: "native", tool, input: rawInput, phase }) === "check";
 }
 
 /** True for explicit predict-type quiz/explain questions (including legacy
  *  encoded literals healed by normalizeQuizType). Predictions default to
  *  the collapsed Prediction bar on arrival and expand on tap. */
 export function questionIsPrediction(tool: string, rawInput: unknown): boolean {
-	if (tool !== "quiz" && tool !== "explain") return false;
-	return normalizeQuizType((rawInput as { type?: unknown } | null)?.type) === "predict";
+	return questionRole({ source: "native", tool, input: rawInput, phase: "teach" }) === "prediction";
+}
+
+/** How a newly-arriving question opens (owner rulings 2026-09-25 and
+ *  2026-12-26): a teach check after the composer collapses behind its reveal
+ *  invitation, but opens revealed when it was queued behind another question
+ *  (the reading already happened); a prediction always starts collapsed
+ *  behind the Prediction / Answer bar; every other question opens iff the
+ *  learner is following at the bottom. */
+export function questionArrival(
+	role: QuestionRole,
+	context: { wasQuestion: boolean; atBottom: boolean },
+): { expanded: boolean; revealed: boolean } {
+	if (role === "prediction") return { expanded: false, revealed: false };
+	if (role === "check") return context.wasQuestion ? { expanded: true, revealed: true } : { expanded: false, revealed: false };
+	return { expanded: context.atBottom, revealed: false };
+}
+
+/** Initial dock expansion on mount: a pending check or prediction starts
+ *  collapsed; every other state (open question, practice, composer) starts
+ *  expanded. */
+export function questionInitialExpanded(role: QuestionRole | null): boolean {
+	return role === null || role === "open";
 }
 
 /** The teaching-cycle role field, shared VERBATIM by both teach quizzing

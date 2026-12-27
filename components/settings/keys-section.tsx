@@ -47,6 +47,7 @@ import { notifySettingsSaved } from "@/components/settings-signal";
 import { DictationLanguageSetting } from "@/components/dictation-language";
 import { useDictationLanguage } from "@/components/dictation-preference";
 import { CustomDictationSettings, DictationEngineSetting, GroqDictationModelSetting, ParakeetDictationSettings } from "./dictation-settings";
+import { KeyEditorRow, useKeyEditor } from "./key-editor";
 
 /** One pi-ai provider with plain API-key auth (the Platform seam —
  *  derived from pi-ai's own env-key table; no drift possible). */
@@ -196,91 +197,34 @@ function KeyTableRow({
 	testid: string;
 }) {
 	const envOwned = status.source === "env";
-	const [value, setValue] = useState("");
-	const [error, setError] = useState<string | null>(null);
-	const [busy, setBusy] = useState(false);
-
-	async function save() {
-		if (!value.trim() || busy) return;
-		setBusy(true);
-		setError(null);
-		const err = await onSave(value);
-		if (err) setError(err);
-		else setValue("");
-		setBusy(false);
-	}
-
-	async function remove() {
-		if (busy || !onDelete) return;
-		setBusy(true);
-		setError(null);
-		const err = await onDelete();
-		if (err) setError(err);
-		setBusy(false);
-	}
+	const editor = useKeyEditor({ onSave, onDelete });
 
 	// Retain the draft owner but no focus targets while another engine is selected.
 	if (!visible) return null;
 
 	// INLINE editing (owner, fix wave: "type the keys in line — more
-	// table-like"): the expanded row becomes the editor itself — label
+	// table-like"): the expanded row becomes the shared key-editor row — label
 	// left, the paste field filling the middle, Save | Cancel (| Delete)
 	// right — instead of a second line beneath the row.
 	if (expanded && !envOwned) {
 		return (
 			<div data-testid={testid}>
-				<div className="flex items-center gap-2 rounded-sm px-1 py-1.5" data-testid={`${testid}-editor`} data-key-editor="">
-					<span className="shrink-0 font-ui text-xs text-foreground">{label}</span>
-					<input
-						type="text"
-						value={value}
-						onChange={(e) => setValue(e.target.value)}
-						onKeyDown={(e) => {
-							if (e.key === "Enter") void save();
-						}}
-						placeholder="Paste key…"
-						aria-label={`${label} key`}
-						data-testid={`${testid}-input`}
-						disabled={busy}
-						autoFocus
-						className="h-7 min-w-0 flex-1 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
-					/>
-					<div data-key-actions="" className="flex shrink-0 items-center gap-2">
-						<button
-							type="button"
-							onClick={() => void save()}
-							disabled={busy || !value.trim()}
-							data-testid={`${testid}-save`}
-							className="shrink-0 text-xs text-foreground underline-offset-2 hover:underline disabled:text-muted-foreground/40 disabled:no-underline"
-						>
-							Save
-						</button>
-						<button
-							type="button"
-							onClick={onCancel}
-							disabled={busy}
-							data-testid={`${testid}-cancel`}
-							className="shrink-0 text-xs text-muted-foreground/70 underline-offset-2 hover:text-foreground hover:underline"
-						>
-							Cancel
-						</button>
-						{status.present && status.source === "file" && onDelete && (
-							<button
-								type="button"
-								onClick={() => void remove()}
-								disabled={busy}
-								data-testid={`${testid}-delete`}
-								className="shrink-0 text-xs text-muted-foreground/70 underline-offset-2 hover:text-error hover:underline"
-							>
-								Delete
-							</button>
-						)}
-					</div>
-				</div>
+				<KeyEditorRow
+					testId={testid}
+					rowTestId={`${testid}-editor`}
+					label={label}
+					value={editor.value}
+					onValueChange={editor.setValue}
+					onSave={() => void editor.save()}
+					onCancel={onCancel}
+					onDelete={status.present && status.source === "file" && onDelete ? () => void editor.remove() : undefined}
+					busy={editor.busy}
+					autoFocus
+				/>
 				{hint && <p className="px-1 text-xs text-muted-foreground">{hint}</p>}
-				{error && (
+				{editor.error && (
 					<p role="alert" data-testid={`${testid}-error`} className="px-1 text-xs text-error">
-						{error}
+						{editor.error}
 					</p>
 				)}
 			</div>
@@ -316,9 +260,9 @@ function KeyTableRow({
 					</span>
 				</span>
 			</button>
-			{error && (
+			{editor.error && (
 				<p role="alert" data-testid={`${testid}-error`} className="pl-6 text-xs text-error">
-					{error}
+					{editor.error}
 				</p>
 			)}
 		</div>
@@ -415,7 +359,6 @@ export function KeysSection({
 	// Only previously opened providers are cached. Escape folds their editors
 	// without destroying drafts; explicit Save/Cancel still discard them.
 	const [addingEditors, setAddingEditors] = useState<ProviderKeyInfo[]>([]);
-	const [addError, setAddError] = useState<string | null>(null);
 	/** The custom endpoint's status + whether its connect editor is open. */
 	const [custom, setCustom] = useState<CustomStatus | null>(null);
 	const [addingCustom, setAddingCustom] = useState(false);
@@ -536,13 +479,11 @@ export function KeysSection({
 	const deepgram = toolRows.find(status => status.id === "DEEPGRAM_API_KEY")!;
 
 
-	async function saveNewProvider(p: ProviderKeyInfo, value: string) {
+	async function saveNewProvider(p: ProviderKeyInfo, value: string): Promise<string | null> {
 		const err = await saveKey(p.envVar, value);
-		if (err) setAddError(err);
-		else {
-			discardProviderEditor(p.id);
-			setAddError(null);
-		}
+		if (err) return err;
+		discardProviderEditor(p.id);
+		return null;
 	}
 
 	return (
@@ -606,7 +547,6 @@ export function KeysSection({
 						addable={custom?.baseUrl ? addable : [...addable, CUSTOM_PROVIDER_INFO]}
 						onPick={(p) => {
 							setOpenRow(row => isDictationEditor(row) ? null : row);
-							setAddError(null);
 							if (p.id === CUSTOM_PROVIDER.id) {
 								setAdding(null);
 								setCustomEditorMounted(true);
@@ -620,12 +560,14 @@ export function KeysSection({
 					/>
 				)}
 				{addingEditors.map(provider => (
-					<div key={provider.id} hidden={adding?.id !== provider.id} inert={adding?.id !== provider.id}
-						style={{ display: adding?.id === provider.id ? undefined : "none" }}
-						className="flex items-center gap-2 rounded-sm px-1 py-1.5" data-testid={`key-${provider.id}-editor`}>
-						<span className="shrink-0 font-ui text-xs text-foreground">{provider.label}</span>
-						<AddProviderEditor provider={provider} active={adding?.id === provider.id} onSave={(v) => void saveNewProvider(provider, v)} onCancel={() => discardProviderEditor(provider.id)} error={addError} />
-					</div>
+					<AddProviderEditor
+						key={provider.id}
+						provider={provider}
+						active={adding?.id === provider.id}
+						hidden={adding?.id !== provider.id}
+						onSave={(value) => saveNewProvider(provider, value)}
+						onCancel={() => discardProviderEditor(provider.id)}
+					/>
 				))}
 				{unknownRows.length > 0 && <div data-testid="group-unknown-keys">
 					{unknownRows.map((status) => <div key={status.id} data-testid={`unknown-${status.id}`} className="flex items-center justify-between gap-3 px-1 py-1.5 opacity-40">
@@ -697,61 +639,42 @@ export function KeysSection({
 function AddProviderEditor({
 	provider,
 	active,
+	hidden,
 	onSave,
 	onCancel,
-	error,
 }: {
 	provider: ProviderKeyInfo;
 	active: boolean;
-	onSave: (value: string) => void;
+	hidden: boolean;
+	onSave: (value: string) => Promise<string | null>;
 	onCancel: () => void;
-	error: string | null;
 }) {
-	const [value, setValue] = useState("");
+	const editor = useKeyEditor({ onSave });
 	const inputRef = useRef<HTMLInputElement>(null);
 	const interactions = useInteractionLayers();
 	useEffect(() => {
 		if (active && isInteractionScopeEligible(inputRef.current, interactions)) inputRef.current?.focus();
 	}, [active, interactions]);
+	const testid = `key-${provider.id}`;
 	return (
-		<>
-			<input
-				ref={inputRef}
-				type="text"
-				value={value}
-				onChange={(e) => setValue(e.target.value)}
-				onKeyDown={(e) => {
-					if (e.key === "Enter" && value.trim()) onSave(value);
-				}}
-				placeholder="Paste key…"
-				aria-label={`${provider.label} key`}
-				data-testid={`key-${provider.id}-input`}
+		<div hidden={hidden} inert={hidden} style={{ display: hidden ? "none" : undefined }} data-testid={`${testid}-editor`}>
+			<KeyEditorRow
+				testId={testid}
+				label={provider.label}
+				value={editor.value}
+				onValueChange={editor.setValue}
+				onSave={() => void editor.save()}
+				onCancel={onCancel}
+				busy={editor.busy}
 				autoFocus={active}
-				className="h-7 min-w-0 flex-1 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
+				inputRef={inputRef}
 			/>
-			<button
-				type="button"
-				onClick={() => value.trim() && onSave(value)}
-				disabled={!value.trim()}
-				data-testid={`key-${provider.id}-save`}
-				className="shrink-0 text-xs text-foreground underline-offset-2 hover:underline disabled:text-muted-foreground/40 disabled:no-underline"
-			>
-				Save
-			</button>
-			<button
-				type="button"
-				onClick={onCancel}
-				data-testid={`key-${provider.id}-cancel`}
-				className="shrink-0 text-xs text-muted-foreground/70 underline-offset-2 hover:text-foreground hover:underline"
-			>
-				Cancel
-			</button>
-			{error && (
-				<p role="alert" className="w-full pl-0 text-xs text-error" data-testid={`key-${provider.id}-error`}>
-					{error}
+			{editor.error && (
+				<p role="alert" className="px-1 text-xs text-error" data-testid={`${testid}-error`}>
+					{editor.error}
 				</p>
 			)}
-		</>
+		</div>
 	);
 }
 

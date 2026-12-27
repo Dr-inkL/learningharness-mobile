@@ -32,13 +32,3 @@ test("phone session metadata (plan, coverage, phase) is right aligned at 80% of 
 	assert.match(block, /\[data-session-meta\] button:not\(\[role="switch"\]\):not\(\[data-lh-hit="overlay"\]\)\s*\{\s*min-width: 2\.4rem; min-height: 2\.4rem; height: 2\.4rem;/);
 });
 
-test("phone provider key editor wraps to label+input then right-aligned actions", () => {
-	const phone = css.match(/@media \(max-width: 767px\) \{([\s\S]*?)\n\}/g)?.find(part => part.includes("[data-key-editor]"));
-	assert.ok(phone);
-	assert.match(phone, /\[data-key-editor\]\s*\{\s*flex-wrap: wrap;/);
-	assert.match(phone, /\[data-key-editor\] > input\s*\{\s*flex: 1 1 8rem; min-width: 7rem;/);
-	assert.match(phone, /\[data-key-editor\] \[data-key-actions\]\s*\{\s*flex: 1 1 100%; justify-content: flex-end;/);
-	const keys = fs.readFileSync(new URL("../components/settings/keys-section.tsx", import.meta.url), "utf8");
-	assert.match(keys, /data-testid=\{`\$\{testid\}-editor`\} data-key-editor=""/);
-	assert.match(keys, /<div data-key-actions="" className="flex shrink-0 items-center gap-2">[\s\S]*?data-testid=\{`\$\{testid\}-save`\}[\s\S]*?data-testid=\{`\$\{testid\}-cancel`\}[\s\S]*?data-testid=\{`\$\{testid\}-delete`\}[\s\S]*?<\/div>/);
-});

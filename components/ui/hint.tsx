@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip"
 import { bindingForAction, formatBinding, type KeyAction } from "@/src/core"
+import { usePhoneFormFactor } from "@/components/phone-form-factor"
 
 /**
  * The tooltip composition for icon and pill controls (tooltip wave, owner
@@ -51,15 +52,48 @@ export function hintText(label: string, action?: KeyAction, binding?: string): s
 	return shortcut ? `${label} (${shortcut})` : label
 }
 
+/** Plain-title composition ("Close Find" + "escape" → "Close Find (Esc)").
+ *  Keyboard hints are desktop tools: a phone drops the shortcut suffix. */
+export function keyboardHintLabel(label: string, binding: string, phone: boolean): string {
+	return phone ? label : hintText(label, undefined, binding)
+}
+
+/** Phone-aware title hint for controls whose native title carries a shortcut. */
+export function useKeyboardHintLabel(label: string, binding: string): string {
+	const phone = usePhoneFormFactor()
+	return keyboardHintLabel(label, binding, phone)
+}
+
+/** `aria-keyshortcuts` for controls whose keyboard actions are desktop-only:
+ *  omitted on phones. */
+export function useKeyboardShortcuts(keys: string | undefined): string | undefined {
+	const phone = usePhoneFormFactor()
+	return phone ? undefined : keys
+}
+
+/** The inline submit hint shared by the question / practice / plugin docks. */
+export const SUBMIT_KEYBOARD_HINT = "↵ submits · ⇧↵ newline"
+
+/** Renders the shared inline keyboard hint. The marker is emitted only here:
+ *  the phone CSS block hides it before hydration and the phone hook removes it
+ *  after hydration. */
+export function KeyboardHint({ children, className }: { children?: React.ReactNode; className?: string }) {
+	const phone = usePhoneFormFactor()
+	if (phone) return null
+	return <span data-lh-keyboard-hint="" className={className}>{children ?? SUBMIT_KEYBOARD_HINT}</span>
+}
+
 export function Hint({ label, action, binding, side = "top", children }: HintProps) {
+	const phone = usePhoneFormFactor()
 	const { shortcut } = hintParts(label, action, binding);
+	const shownShortcut = phone ? "" : shortcut
 	return (
 		<TooltipProvider>
 			<Tooltip>
 				<TooltipTrigger asChild>{children}</TooltipTrigger>
 				<TooltipContent side={side}>
 					<span>{label}</span>
-					{shortcut && <span data-lh-shortcut-suffix=""> ({shortcut})</span>}
+					{shownShortcut && <span data-lh-shortcut-suffix=""> ({shownShortcut})</span>}
 				</TooltipContent>
 			</Tooltip>
 		</TooltipProvider>

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, u
 import type { ViewReaderRef, NativeQuestionViewState } from "./session-view-readers";
 import { ArrowDownIcon, ChevronRightIcon, PlayIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { KeyboardHint } from "@/components/ui/hint";
 import { finishDictation, isDictationActive, joinDictation, useDictationTarget } from "@/components/dictation";
 import { useEnterSubmits } from "@/components/enter-submits";
 import { usePhoneFormFactor } from "@/components/phone-form-factor";
@@ -28,6 +29,7 @@ import {
 	questionDisplayOptions,
 	resolveCorrect,
 	toolQuestionKind,
+	questionRole,
 	parseAskInput,
 	parseQuizInput,
 	parseExplainInput,
@@ -41,6 +43,7 @@ import {
 	type QuestionFormDraft,
 	type QuestionData,
 	type QuestionMode,
+	type QuestionRole,
 	type QuizToolInput,
 	type SelectMode,
 	type Phase3,
@@ -169,6 +172,9 @@ export interface QuestionDockProps {
 	toolName: "quiz" | "probe" | "ask_user_question" | "explain" | "recall";
 	toolCallId: string;
 	input: QuizToolInput | AskToolInput | ExplainToolInput;
+	/** Role from question-core's classifier, computed once by DockOverlay;
+	 *  direct test renders fall back to classifying the raw input here. */
+	role?: QuestionRole;
 	/** Collapse state, owned by the DockOverlay (it drives the shell's height morph). */
 	expanded: boolean;
 	/**
@@ -220,6 +226,7 @@ export function QuestionDock({
 	toolName,
 	toolCallId,
 	input,
+	role,
 	expanded,
 	reveal = false,
 	onExpand,
@@ -248,6 +255,7 @@ export function QuestionDock({
 	// 2026-10-09): probe-phase questions label Probe/Recall in the
 	// composer; teach tools keep the standing labels.
 	const toolLabel = toolName === "probe" ? "Probe" : toolName === "recall" ? "Recall" : undefined;
+	const questionRoleKind = role ?? questionRole({ source: "native", tool: toolName, input, phase });
 	// Parse, don't cast (src/core/tool-parts.ts): the model authored this
 	// input, and only the schema the tool declared vouches for its shape.
 	// The dock mounts on input-available parts (already validated at the
@@ -271,12 +279,7 @@ export function QuestionDock({
 					}}
 					variant={reveal ? "reveal" : "collapsed"}
 					toolLabel={toolLabel}
-					label={
-						(canonical === "quiz" || canonical === "explain") &&
-						normalizeQuizType((parsed as { type?: unknown }).type) === "predict"
-							? "Prediction"
-							: undefined
-					}
+					label={questionRoleKind === "prediction" ? "Prediction" : undefined}
 				/>
 			)}
 			<div className={expanded ? "dock-variant" : "invisible h-0 overflow-hidden"}>
@@ -1120,7 +1123,7 @@ function QuestionDockForm({
 					)}
 					<div className="flex items-center justify-between gap-2 p-1">
 						<span aria-hidden className="pl-1.5 text-xs text-muted-foreground">
-								{compactionRunning ? "compacting session…" : <span data-lh-keyboard-hint="">↵ submits · ⇧↵ newline</span>}
+								{compactionRunning ? "compacting session…" : <KeyboardHint />}
 						</span>
 						<Button
 							type="submit"

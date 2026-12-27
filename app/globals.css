@@ -5,9 +5,9 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Portrait phones and compact tablets (under 768 CSS px): the navigation
-   overlays content instead of squeezing the main pane into a sliver. Keep in
-   sync with OVERLAY_VIEWPORT in components/sidebar.tsx. */
+/* Compact layout (width <=767 CSS px): the navigation overlays content
+   instead of squeezing the main pane into a sliver. Keep in sync with
+   COMPACT_LAYOUT_QUERY in components/phone-form-factor.ts. */
 .lh-sidebar-scrim { display: none; }
 @media (max-width: 767px) {
 	.lh-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 40; max-width: min(100vw, 84vw); }
@@ -40,25 +40,6 @@
 		align-items: stretch;
 	}
 	[data-graph-right-chrome] > .graph-right-actions { width: 100%; min-width: 0; }
-	.lh-settings-dialog, .lh-setup-dialog {
-		width: calc(100vw - 16px); max-width: none; max-height: calc(100dvh - 16px);
-	}
-	.lh-settings-dialog { height: calc(100dvh - 16px); }
-	.lh-settings-dialog > .flex.min-h-0 { flex-direction: column; }
-	.lh-settings-nav {
-		display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-		width: 100%; border-right: 0; border-bottom: 1px solid var(--border);
-	}
-	.lh-settings-nav button { min-height: 48px; padding: 8px 4px; font-size: 12px; text-align: center; }
-	.lh-settings-content section { padding: 16px; }
-	.lh-settings-row { gap: 8px; }
-	.lh-settings-row > * { min-width: 0; max-width: 100%; }
-	.lh-settings-row > span:first-child { overflow-wrap: anywhere; }
-	.lh-settings-row:has(input:not([type="range"])),
-	.lh-settings-row:has(select), .lh-settings-row:has(.lh-settings-trigger),
-	.lh-settings-row:has(kbd), .lh-settings-row:has([role="radiogroup"]) { flex-direction: column; align-items: stretch; gap: 8px; }
-	.lh-settings-row input, .lh-settings-row select, .lh-settings-trigger { width: 100%; }
-	.lh-settings-row:has(kbd) > span:last-child { flex-wrap: wrap; }
 	.lh-top-bar { gap: 8px; }
 	.lh-top-bar > .font-title { font-size: 20px; line-height: 28px; }
 	.lh-chain-table > .lh-top-bar { height: auto; min-height: 60px; flex-wrap: wrap; padding-block: 8px; }
@@ -1597,9 +1578,10 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 	border-radius: 0.25rem;
 }
 
-/* ── M3: portrait phone settings / sheets / menus ─────────────────────────
-   Appended last so the phone rules win over the desktop and legacy mobile
-   blocks. Data-entry and selection controls meet the 48px touch floor. */
+/* ── Phone settings dialog, sheets & menus (width <=767 CSS px) ───────────
+   One merged block owns the phone settings-dialog layout, settings-row
+   stacking, key-editor wrapping and the 48px touch floors for dialogs and
+   menus. Toggle geometry lives with Toggle (.lh-toggle rules below). */
 @media (max-width: 767px) {
 	.settings-dialog-pop.lh-settings-dialog {
 		width: 100vw; max-width: none; height: 100dvh; max-height: none;
@@ -1630,7 +1612,13 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 	.lh-settings-dialog input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
 	.lh-settings-dialog select { min-height: 48px; }
 	.lh-settings-row { gap: 10px; padding-block: 4px; }
-	.lh-settings-row:has(kbd) > span:last-child { overflow-wrap: anywhere; }
+	.lh-settings-row > * { min-width: 0; max-width: 100%; }
+	.lh-settings-row > span:first-child { overflow-wrap: anywhere; }
+	.lh-settings-row:has(input:not([type="range"])),
+	.lh-settings-row:has(select), .lh-settings-row:has(.lh-settings-trigger),
+	.lh-settings-row:has(kbd), .lh-settings-row:has([role="radiogroup"]) { flex-direction: column; align-items: stretch; gap: 8px; }
+	.lh-settings-row input, .lh-settings-row select, .lh-settings-trigger { width: 100%; }
+	.lh-settings-row:has(kbd) > span:last-child { overflow-wrap: anywhere; flex-wrap: wrap; }
 	/* Provider key editing row: on a phone the 48px action buttons previously
 	   squeezed the flex-1 key input to a sliver beside the long provider name.
 	   Keep label + usable input on row one and move actions to a right-aligned
@@ -1646,7 +1634,6 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 		max-width: calc(100vw - 16px); max-height: 92dvh;
 		overflow-y: auto; overscroll-behavior: contain;
 	}
-	.lh-setup-dialog { max-width: calc(100vw - 16px); max-height: 92dvh; }
 	[role="dialog"]:not(.lh-settings-dialog) button:not([role="switch"]):not([data-lh-hit="overlay"]) { min-height: 48px; }
 	[role="dialog"]:not(.lh-settings-dialog) input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
 	[role="dialog"]:not(.lh-settings-dialog) select { min-height: 48px; }
@@ -1657,29 +1644,28 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 }
 
 /* ── Phone toggle switches: 48px hit area, original pill geometry ─────────
-   Generic 48px button floors must never stretch a role=switch's own 32×18
-   track and 12px knob into a large circle. The button owns a centered
+   Owned by Toggle's `.lh-toggle` class (all settings pages, plugin settings
+   and dialog toggles render through Toggle). The button owns a centered
    transparent 48×48 target; the pill is painted by ::before and the
-   existing knob span (with its checked/unchecked translate utilities)
-   rides at the exact original offsets. All settings pages, plugin settings
-   and dialog toggles use the same Toggle component, so one rule covers all. */
+   existing knob span rides at the original offsets. Unlayered rules here
+   beat the Tailwind utility layer without !important. */
 @media (max-width: 767px) {
-	button[role="switch"] {
+	.lh-toggle {
 		position: relative; box-sizing: border-box;
 		width: 48px; height: 48px; min-width: 48px; min-height: 48px;
 		flex: 0 0 48px; padding: 0; border: 0; border-radius: 0;
 		background: transparent;
 	}
-	button[role="switch"]::before {
+	.lh-toggle::before {
 		content: ""; position: absolute; left: 8px; top: 15px;
 		width: 32px; height: 18px; box-sizing: border-box;
 		border: 1px solid var(--border); border-radius: 9999px;
 		background: var(--muted); transition: background-color 0.15s;
 		pointer-events: none;
 	}
-	button[role="switch"][aria-checked="true"]::before { background: var(--lh-accent); }
-	button[role="switch"] > span {
-		left: 9px !important; top: 18px !important; pointer-events: none;
+	.lh-toggle[aria-checked="true"]::before { background: var(--lh-accent); }
+	.lh-toggle > span {
+		left: 9px; top: 18px; pointer-events: none;
 	}
 }
 
@@ -1750,8 +1736,8 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 /* Keyboard-shortcut surfaces are desktop tools. On a phone (short side <=480
    CSS px, either orientation) hide settings entry and shortcut-only hints;
    ordinary labels keep their tooltip via the span split in ui/hint.tsx.
-   components/phone-form-factor.ts uses the exact same media query for
-   disabling global dispatch. */
+   Keep in sync with PHONE_FORM_FACTOR_QUERY in components/phone-form-factor.ts,
+   which uses the exact same media query for disabling global dispatch. */
 @media (max-width: 480px), (max-height: 480px) {
 	[data-testid="settings-nav-keyboard"],
 	[data-lh-shortcut-suffix],

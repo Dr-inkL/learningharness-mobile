@@ -6,6 +6,7 @@ import { checkPluginSchema, preparePluginSchema } from "./plugin-validation.ts";
 import { copyImmutableData, ImmutableReadCache } from "./immutable-data.ts";
 import { Format } from "typebox/format";
 import { validatePluginSubmissionImages, type PluginSubmissionImages } from "./plugin-submissions.ts";
+import { questionRole } from "./question-core.ts";
 
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 export type PluginQuestionVariant = "probe" | "teach";
@@ -507,9 +508,9 @@ function readAnswer(value: unknown, snapshot?: PluginQuestionSnapshot): PluginQu
 		if (canonical) {
 			if (saved.questionId !== canonical.questionId || saved.pluginId !== canonical.pluginId || saved.typeId !== canonical.typeId || saved.contractVersion !== canonical.contractVersion) return null;
 			if (own(saved, "thinking") && !canonical.showThinking) return null;
-			if (own(saved, "readingThinking") && (canonical.variant !== "teach" || canonical.input.type !== "check")) return null;
+			if (own(saved, "readingThinking") && questionRole({ source: "plugin", variant: canonical.variant, input: canonical.input }) !== "check") return null;
 			if (images?.thinking?.length && !canonical.showThinking) return null;
-			if (images?.readingThinking?.length && (canonical.variant !== "teach" || canonical.input.type !== "check")) return null;
+			if (images?.readingThinking?.length && questionRole({ source: "plugin", variant: canonical.variant, input: canonical.input }) !== "check") return null;
 			if (!schemaAccepts(canonical.answerSchema, saved.answer as JsonValue)) return null;
 		}
 		const { images: _images, ...fields } = saved;

@@ -28,6 +28,9 @@ import {
 	normalizeQuizType,
 	questionNeedsReveal,
 	questionIsPrediction,
+	questionRole,
+	questionArrival,
+	questionInitialExpanded,
 	resolveCorrect,
 	toggleOption,
 	toggleOther,
@@ -829,5 +832,42 @@ describe("the quiz role field (predict | check)", () => {
 	it("the display parse KEEPS the role: quizDisplayInputSchema retains type where the base strips it", () => {
 		const cleaned = Value.Clean(quizDisplayInputSchema, { ...valid }) as Record<string, unknown>;
 		assert.equal(cleaned.type, "check", "role survives the display parse (the dock gates collapse + labels on it)");
+	});
+});
+
+describe("question role and arrival classifier (native + plugin)", () => {
+	it("classifies native questions from tool, phase and role field", () => {
+		for (const tool of ["quiz", "explain"]) {
+			assert.equal(questionRole({ source: "native", tool, input: { type: "check" }, phase: "teach" }), "check");
+			assert.equal(questionRole({ source: "native", tool, input: undefined, phase: "teach" }), "check", "pre-type records are checks");
+			assert.equal(questionRole({ source: "native", tool, input: { type: "predict" }, phase: "teach" }), "prediction");
+			assert.equal(questionRole({ source: "native", tool, input: { type: "predict" }, phase: "probe" }), "prediction");
+			assert.equal(questionRole({ source: "native", tool, input: { type: "check" }, phase: "probe" }), "open");
+		}
+		assert.equal(questionRole({ source: "native", tool: "ask_user_question", input: { type: "predict" }, phase: "teach" }), "open");
+		assert.equal(questionRole({ source: "native", tool: "probe", input: { type: "predict" }, phase: "teach" }), "open");
+	});
+
+	it("classifies plugin questions from variant and teach type", () => {
+		assert.equal(questionRole({ source: "plugin", variant: "teach", input: { type: "check" } }), "check");
+		assert.equal(questionRole({ source: "plugin", variant: "teach", input: { type: "predict" } }), "prediction");
+		assert.equal(questionRole({ source: "plugin", variant: "probe", input: {} }), "open");
+		assert.equal(questionRole({ source: "plugin", variant: "probe", input: { type: "predict" } }), "open");
+		assert.equal(questionRole({ source: "plugin", variant: "teach", input: {} }), "open");
+	});
+
+	it("decides arrival for fresh vs queued, check vs prediction vs open", () => {
+		assert.deepEqual(questionArrival("check", { wasQuestion: false, atBottom: true }), { expanded: false, revealed: false }, "fresh check stays behind its reveal");
+		assert.deepEqual(questionArrival("check", { wasQuestion: false, atBottom: false }), { expanded: false, revealed: false });
+		assert.deepEqual(questionArrival("check", { wasQuestion: true, atBottom: false }), { expanded: true, revealed: true }, "queued check already had its reading");
+		assert.deepEqual(questionArrival("prediction", { wasQuestion: false, atBottom: true }), { expanded: false, revealed: false }, "fresh prediction bar");
+		assert.deepEqual(questionArrival("prediction", { wasQuestion: true, atBottom: true }), { expanded: false, revealed: false }, "queued prediction stays collapsed");
+		assert.deepEqual(questionArrival("open", { wasQuestion: false, atBottom: true }), { expanded: true, revealed: false }, "probe follows at bottom");
+		assert.deepEqual(questionArrival("open", { wasQuestion: false, atBottom: false }), { expanded: false, revealed: false }, "scrolled-up probe stays collapsed");
+		assert.deepEqual(questionArrival("open", { wasQuestion: true, atBottom: false }), { expanded: false, revealed: false });
+		assert.equal(questionInitialExpanded("check"), false);
+		assert.equal(questionInitialExpanded("prediction"), false);
+		assert.equal(questionInitialExpanded("open"), true);
+		assert.equal(questionInitialExpanded(null), true);
 	});
 });

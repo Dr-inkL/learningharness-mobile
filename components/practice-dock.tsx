@@ -5,6 +5,7 @@ import type { ViewReaderRef } from "./session-view-readers";
 import { ChevronRightIcon } from "lucide-react";
 import { ToolContentResponse } from "@/components/ai-elements/message";
 import { Button } from "@/components/ui/button";
+import { KeyboardHint } from "@/components/ui/hint";
 import { joinDictation, useDictationTarget } from "@/components/dictation";
 import { useEnterSubmits } from "@/components/enter-submits";
 import { useOptionalInteractionLayers } from "./interaction-layers";
@@ -213,7 +214,7 @@ export function PracticeDock({ viewReader, problemCallId, input, expanded, onExp
 				    field 10 − p-1 (4) = button 6. */}
 				<div className="flex items-center justify-between gap-2 p-1">
 					<span aria-hidden className="pl-1.5 text-xs text-muted-foreground">
-						{compactionRunning ? "compacting session…" : <span data-lh-keyboard-hint="">↵ submits · ⇧↵ newline</span>}
+						{compactionRunning ? "compacting session…" : <KeyboardHint />}
 					</span>
 					<Button
 						type="button"

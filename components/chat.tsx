@@ -146,8 +146,10 @@ import {
 	phaseTimeline,
 	teachStepIndex,
 	toolQuestionKind,
-	questionNeedsReveal,
-	questionIsPrediction,
+	questionRole,
+	questionArrival,
+	questionInitialExpanded,
+	type QuestionRole,
 } from "@/src/core";
 import { ReadingThinkingField } from "@/components/reading-thinking";
 import { toggleAllDisclosures } from "@/components/disclosure-store";
@@ -665,17 +667,18 @@ export function Chat({
 		[send],
 	);
 
-	// Teach-phase check (W5, vision §2): a pending QUIZ that lands once a
-	// plan node is OCCUPIED (phaseAt3 "teach") starts collapsed behind a
-	// "Check your understanding" reveal button; probe- and plan-phase
-	// questions auto-open as today. Both teach quizzing tools obey the
-	// law (owner, 2026-10-09: explain checks join quiz checks behind the
-	// reveal); predictions of either mechanic use the collapsed Prediction
-	// bar and expand on tap; ask remains open.
-	// A pending question can never precede its phase's seam in the transcript (the teacher's turn
-	// ends at the question call), so the session's current phase IS the
-	// question's phase.
-	const requiresReveal = pendingPlugin ? pendingPlugin.variant === "teach" && pendingPlugin.input.type === "check" : pending !== null && questionNeedsReveal(pending.tool, pending.input, phaseAt3(messages));
+	// Pending-question role from question-core's one classifier (native or
+	// plugin): teach checks collapse behind the reveal, predictions behind the
+	// Prediction bar, everything else arrives open. A pending question can
+	// never precede its phase's seam in the transcript (the teacher's turn ends
+	// at the question call), so the session's current phase IS the question's
+	// phase.
+	const currentQuestionRole: QuestionRole | null = pendingPlugin
+		? questionRole({ source: "plugin", variant: pendingPlugin.variant, input: pendingPlugin.input })
+		: pending !== null
+			? questionRole({ source: "native", tool: pending.tool, input: pending.input, phase: phaseAt3(messages) })
+			: null;
+	const requiresReveal = currentQuestionRole === "check";
 
 	/* The READING-THINKING channel (owner 2026-10-03): a draft field for
 	 * thinking while reading the teaching prose, mounted while a check waits
@@ -2353,7 +2356,7 @@ export function Chat({
 					onModelChange={recordSelectedModel}
 					plan={hasPlan ? <PlanMarginalia messages={messages} /> : undefined}
 					onOpenPlan={openPlan}
-					requiresReveal={requiresReveal}
+					questionRole={currentQuestionRole}
 					readingThinking={readingThinkingSeed.value}
 					readingThinkingRevision={readingThinkingSeed.revision}
 					onReadingThinking={(value) => { applyReadingThinking(value); if (pendingPlugin) pluginQuestionDraft(pendingPlugin).readingThinking = value; }}
@@ -2556,14 +2559,6 @@ export function Chat({
  * stays MOUNTED while collapsed (hidden, not unmounted) so a half-made
  * selection survives.
  */
-/**
- * How a teach-phase question arrives (owner ruling, 2026-09-25): collapsed
- * behind the reveal button when it follows the composer — the learner
- * reads the teaching first — but OPEN when it follows another question
- * (a queued parallel check): the reading already happened, so there is
- * nothing left to wait for and the scroll height it already had is the
- * honest height.
- */
 /** The layered-Esc ruling (owner, 2026-10-04): an open overlay claims Esc —
  *  closing itself — before the abort chain may open its confirm. A mermaid
  *  focus, the plan popup, or the setup dialog over a pending question must
@@ -2615,28 +2610,6 @@ export function escAbortTarget(s: {
 	return null;
 }
 
-export function revealArrival(wasQuestion: boolean): { expanded: boolean; revealed: boolean } {
-	return wasQuestion ? { expanded: true, revealed: true } : { expanded: false, revealed: false };
-}
-
-/** Prediction arrival (owner 2026-12-26): always collapsed behind the
- *  Prediction / Answer bar, whether fresh or queued; the learner opens it. */
-export function predictionArrival(): { expanded: boolean; revealed: boolean } {
-	return { expanded: false, revealed: false };
-}
-
-/**
- * A PROBE question's arrival state (flicker round, 2026-09-26): open iff
- * the learner is at the bottom following along; scrolled up in history →
- * arrive as the collapsed bar (owner ruling: "it should just remain
- * closed"). Decided DURING RENDER like the teach seam above — the old
- * after-paint effect painted one stale-open frame first (the box "opened
- * and immediately closed" when scrolled up). Pure for tests.
- */
-export function probeArrivalExpanded(isAtBottom: boolean): boolean {
-	return isAtBottom;
-}
-
 /**
  * The geometry-mute's growth rule (flicker round, 2026-09-26): a reserve
  * GROWTH while a question is pending is the dock stretching (the dictation
@@ -2681,7 +2654,7 @@ export function DockOverlay({
 	practice, pluginPractice,
 	compactionRunning,
 	onSubmitThinking,
-	requiresReveal,
+	questionRole,
 	readingThinking,
 	readingThinkingRevision,
 	onReadingThinking,
@@ -2741,8 +2714,9 @@ export function DockOverlay({
 	pluginPractice?: Omit<PluginProblemDockProps, "expanded" | "onExpand">;
 	/** (commit, text) — the practice dock's two submit lanes. */
 	onSubmitThinking: (text: string) => void;
-	/** Teach-phase pending question: arrives collapsed behind the reveal button (W5). */
-	requiresReveal: boolean;
+	/** Pending-question role from question-core's classifier (native or plugin),
+	 *  computed once by ChatView. Null when no posed question owns the dock. */
+	questionRole: QuestionRole | null;
 	/** The reading-thinking draft (owner 2026-10-03) — owned by ChatView so
 	 *  the submit + dismissal seams (outside this overlay) can merge it. */
 	readingThinking: string;
@@ -2789,12 +2763,11 @@ export function DockOverlay({
 	// frame too late. Assigned per render like the other refs below.
 	const atBottomRef = useRef(isAtBottom);
 	atBottomRef.current = isAtBottom;
-	const predictionCollapsed = pluginQuestion
-		? pluginQuestion.variant === "teach" && pluginQuestion.input.type === "predict"
-		: pending !== null && questionIsPrediction(pending.tool, pending.input);
+	const requiresReveal = questionRole === "check";
+	const predictionCollapsed = questionRole === "prediction";
 	// Teach-phase mount (session reload with a pending check): the dock starts
 	// as the collapsed invitation too — the check must not pop open on reload.
-	const [expanded, setExpanded] = useState(!requiresReveal && !predictionCollapsed);
+	const [expanded, setExpanded] = useState(questionInitialExpanded(questionRole));
 	// Reveal state (W5): false until the learner clicks the invitation. While
 	// false, the scroll machine must NOT auto-expand at the bottom — the
 	// learner reads the teaching first and opens the check when ready. Once
@@ -2829,18 +2802,12 @@ export function DockOverlay({
 	if (pendingId !== prevPendingIdRef.current) {
 		const wasQuestion = prevPendingIdRef.current !== null;
 		prevPendingIdRef.current = pendingId;
-		if (pendingId && requiresReveal) {
-			const arrival = revealArrival(wasQuestion);
+		if (pendingId && questionRole) {
+			// One classifier decides every arrival (fresh vs queued, reveal vs
+			// Prediction bar vs probe): painted in THIS render — no stale-open frame.
+			const arrival = questionArrival(questionRole, { wasQuestion, atBottom: atBottomRef.current });
 			setExpanded(arrival.expanded);
 			setRevealed(arrival.revealed);
-		} else if (pendingId && predictionCollapsed) {
-			const arrival = predictionArrival();
-			setExpanded(arrival.expanded);
-			setRevealed(arrival.revealed);
-		} else if (pendingId) {
-			// Probe arrival (flicker round): open iff following at the bottom.
-			// Painted in THIS render — no stale-open frame, no after-paint flip.
-			setExpanded(probeArrivalExpanded(atBottomRef.current));
 		}
 	}
 
@@ -3291,7 +3258,7 @@ export function DockOverlay({
 							className={mode === initialModeRef.current ? "flow-root" : "flow-root dock-variant"}
 						>
 							{pluginQuestion && pluginDraft ? (
-								<PluginQuestionDockContent viewReader={customViewReader} widthPreference={widthPreference} registration={questionRegistration} snapshot={pluginQuestion} chatId={chatId} draft={pluginDraft} expanded={expanded} reveal={revealPending} onExpand={expandAndReveal} ready={pluginReady} available={pluginAvailable} reconciliation={reconciliation} readingRef={readingInputRef} onMicAvailable={onPluginMicAvailable} send={onPluginSend} dismiss={onPluginDismiss} prepareSubmission={onPreparePluginQuestion} />
+								<PluginQuestionDockContent role={questionRole ?? undefined} viewReader={customViewReader} widthPreference={widthPreference} registration={questionRegistration} snapshot={pluginQuestion} chatId={chatId} draft={pluginDraft} expanded={expanded} reveal={revealPending} onExpand={expandAndReveal} ready={pluginReady} available={pluginAvailable} reconciliation={reconciliation} readingRef={readingInputRef} onMicAvailable={onPluginMicAvailable} send={onPluginSend} dismiss={onPluginDismiss} prepareSubmission={onPreparePluginQuestion} />
 							) : unreadablePlugin ? (
 								<div className="px-4 py-3">
 									{reconciliation === "syncing" && <p role="status" className="text-sm text-muted-foreground">Preparing question…</p>}
@@ -3299,6 +3266,7 @@ export function DockOverlay({
 								</div>
 							) : pending ? (
 								<QuestionDock
+									role={questionRole ?? undefined}
 									viewReader={nativeViewReader}
 									toolName={pending.tool as "quiz" | "probe" | "ask_user_question" | "explain" | "recall"}
 									toolCallId={pending.toolCallId}

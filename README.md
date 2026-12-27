@@ -9,13 +9,13 @@
 > | --- | --- | --- |
 > | 上游核心（教学引擎、Web 界面、知识图谱等） | [Amos Blomqvist / learnharness](https://github.com/amosblomqvist/learnharness) | `v0.9.3` (`0f4252e283bce5b37b1f91fe8e6f505287e307d5`) |
 > | Android 宿主与适配（WebView、SAF、后台运行等） | [Vyas Devgna / learnharness-android](https://github.com/vyas-devgna/learnharness-android) | commit `23b7d4c1910b48002e952a443b43ead29962ed37` |
-> | 移动版整合、中文/手机界面适配与后续修复 | [Dr-inkL](https://github.com/Dr-inkL)（本仓库） | `0.9.3-android.11` / versionCode `90311` |
+> | 移动版整合、中文/手机界面适配与后续修复 | [Dr-inkL](https://github.com/Dr-inkL)（本仓库） | `0.9.3-android.13` / versionCode `90313` |
 >
 > 本仓库是社区非官方移动版，**不是上游官方发布，也未获上游作者背书**。上游与 Android 宿主均采用 **GNU AGPL-3.0-only**；完整来源、许可证与修改说明见 [SOURCE.md](SOURCE.md)、[CREDITS.md](CREDITS.md) 与 [LICENSE](LICENSE)。
 
-本仓库当前版本为 **LearningHarness 移动版 `0.9.3-android.11`（versionCode `90311`）**，Android 桌面显示名为「LearningHarness 移动版」，应用标识（applicationId）保持 `ai.learnharness.android.selfhost`（ARM64，Android 13+）。
+本仓库当前版本为 **LearningHarness 移动版 `0.9.3-android.13`（versionCode `90313`）**，Android 桌面显示名为「LearningHarness 移动版」，应用标识（applicationId）保持 `ai.learnharness.android.selfhost`（ARM64，Android 13+）。
 
-- **安装包**：见 GitHub Releases 中的 `v0.9.3-android.11`（APK 与 `.sha256` 校验文件）。
+- **安装包**：见 GitHub Releases 中的 `v0.9.3-android.13`（APK 与 `.sha256` 校验文件）。
 - **构建与安装说明**：见 [docs/android.md](docs/android.md)。
 - **移动版改动摘要**：见 [CHANGELOG-mobile-zh.md](CHANGELOG-mobile-zh.md)。
 

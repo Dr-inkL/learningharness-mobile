@@ -1,6 +1,6 @@
 # 代码来源、归属与许可证
 
-本仓库（`Dr-inkL/learningharness-mobile`，项目显示名 **learningharness移动版 / LearningHarness 移动版**）是非官方社区移动版。当前发布版本为 `0.9.3-android.11`（versionCode `90311`）。本项目不隶属于 LearnHarness 上游，也未获上游作者或原 Android 宿主作者的官方背书。
+本仓库（`Dr-inkL/learningharness-mobile`，项目显示名 **learningharness移动版 / LearningHarness 移动版**）是非官方社区移动版。当前发布版本为 `0.9.3-android.13`（versionCode `90313`）。本项目不隶属于 LearnHarness 上游，也未获上游作者或原 Android 宿主作者的官方背书。
 
 ## 上游代码来源
 
@@ -34,7 +34,8 @@
   - 预测题到达后默认折叠为「预测 … 回答 ↓」，点击/Enter 展开；
   - 取消会话自动滚动跟随：老师流式回复不再移动视口；进入会话/用户主动发送/点击 ↓ 只滚一次；
   - 行间公式保留左右滑动并补齐纵向空间；手机顶栏第二行右对齐并缩小 20%；服务商 Key 编辑行在手机改为两行布局；
-  - 90311：Android 桌面显示名改为「LearningHarness 移动版」，applicationId 保持 `ai.learnharness.android.selfhost` 以兼容覆盖升级与数据保留。
+  - 90311：Android 桌面显示名改为「LearningHarness 移动版」，applicationId 保持 `ai.learnharness.android.selfhost` 以兼容覆盖升级与数据保留；
+  - 90313：修复手机/窄屏布局下侧边栏抽屉在点击会话或路由变化后不自动收起的问题；内部重构：手机形态判定收敛到单一模块、题目角色与到达状态统一分类器、快捷键提示统一归属、共享 Key 编辑行、合并手机设置弹窗样式并改由 `.lh-toggle` 管理开关几何（不改变界面文案与中文语言层）。
 - 详细版本摘要见 [CHANGELOG-mobile-zh.md](CHANGELOG-mobile-zh.md)。
 
 ## 许可证与第三方声明

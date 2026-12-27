@@ -1,6 +1,10 @@
+import React, { createElement } from "react";
+(globalThis as Record<string, unknown>).React = React;
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Toggle } from "../components/settings/controls.tsx";
 
 const read = (relative: string) => fs.readFileSync(new URL(`../${relative}`, import.meta.url), "utf8");
 
@@ -65,4 +69,22 @@ test("blanket phone hit-area rules exclude switches and explicitly-sized overlay
 	assert.match(css, /\.lh-sidebar \[data-lh-hit="overlay"\]\s*\{\s*display: flex; align-items: center; justify-content: center;\s*width: 48px; height: 48px; padding: 0;/);
 	const dock = read("components/activity-dock.tsx");
 	assert.match(dock, /data-testid="activity-abort"\s+data-lh-hit="overlay"/);
+});
+
+test("phone toggle geometry is owned by Toggle's .lh-toggle class", () => {
+	const html = renderToStaticMarkup(createElement(Toggle, { checked: false, onChange: () => {}, label: "Fixture toggle" }));
+	assert.match(html, /class="[^"]*\blh-toggle\b/);
+	assert.ok(html.includes('role="switch"'));
+	const css = read("app/globals.css");
+	const start = css.indexOf(".lh-toggle {");
+	assert.ok(start >= 0, "Toggle phone rules exist");
+	const block = css.slice(start, css.indexOf("\n\t}", start) + 3);
+	for (const declaration of ["width: 48px;", "height: 48px;", "min-width: 48px;", "min-height: 48px;", "flex: 0 0 48px;"]) {
+		assert.ok(block.includes(declaration), declaration);
+	}
+	const knobStart = css.indexOf(".lh-toggle > span {");
+	const knob = css.slice(knobStart, css.indexOf("}", knobStart) + 1);
+	assert.ok(knob.includes("left: 9px;") && knob.includes("top: 18px;"));
+	assert.ok(!knob.includes("!important"), "unlayered Toggle rules do not need !important");
+	assert.ok(!/button\[role="switch"\]/.test(css), "no global role=switch geometry block remains");
 });

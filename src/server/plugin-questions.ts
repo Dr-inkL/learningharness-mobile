@@ -2,6 +2,7 @@ import type { ToolResultMessage } from "@earendil-works/pi-ai";
 import { ChatInputError } from "../core/input-events.ts";
 import { newMessageId, nativeAnswerContent, pendingPluginQuestionOf, pluginQuestionCallsOf, type LhMessage } from "../core/native-messages.ts";
 import { validatePluginSubmissionImages, type PluginSubmissionImages } from "../core/plugin-submissions.ts";
+import { questionRole } from "../core/question-core.ts";
 import {
 	samePluginQuestionOccurrence, validatePluginQuestionAnswer, clonePluginQuestionJson, freezePluginQuestionValue, pluginQuestionCancellationText,
 	type PluginQuestionAnswer, type PluginQuestionCancellation, type PluginQuestionOccurrence,
@@ -90,7 +91,7 @@ export function preparePluginQuestionSubmission(record: { id: string; messages: 
 		if (activationSignal.aborted || signal?.aborted) throw new ChatInputError("Question unavailable");
 	};
 	requireAuthority();
-	const readingApplicable = snapshot.variant === "teach" && snapshot.input.type === "check";
+	const readingApplicable = questionRole({ source: "plugin", variant: snapshot.variant, input: snapshot.input }) === "check";
 	let images: PluginSubmissionImages | undefined;
 	try { images = input.images === undefined ? undefined : validatePluginSubmissionImages(input.images); }
 	catch (error) { throw new ChatInputError(error instanceof Error ? error.message : "Invalid submitted images"); }

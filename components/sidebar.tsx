@@ -13,6 +13,7 @@ import { CoverageMenuBlock } from "@/components/extraction-coverage";
 import { LhMark } from "@/components/lh-mark";
 import { BrailleSpinner } from "@/components/braille-spinner";
 import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
+import { matchesCompactLayout } from "@/components/phone-form-factor";
 import { SettingsDialogProvider, useSettingsDialog } from "@/components/settings/settings-dialog.tsx";
 import { Hint } from "@/components/ui/hint";
 import { Button } from "@/components/ui/button";
@@ -43,15 +44,6 @@ import { StartupMessage, type StartupMessageOffer } from "@/components/startup-m
  */
 
 const STORAGE_KEY = "lh:sidebar-open";
-/** Below 768 CSS px (portrait phones and compact tablets), navigation overlays
- *  the full-width content instead of sitting inline. Mirrors globals.css. */
-const OVERLAY_VIEWPORT = 768;
-const OVERLAY_MEDIA = "(max-width: 767px)";
-
-/** Mirrors the CSS phone overlay breakpoint, including jsdom-safe absence. */
-function phoneOverlayViewport(): boolean {
-	return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(OVERLAY_MEDIA).matches;
-}
 
 /** Explicit drawer dismissal (scrim/close/Back) returns keyboard focus to the
  *  always-mounted hamburger after React reveals it. Route-change auto-close
@@ -178,13 +170,14 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 		void window.lh?.getZoom?.().then(setZoomVar);
 
 		const stored = localStorage.getItem(STORAGE_KEY);
-		// Default: open (first run introduces the sidebar).
-		setOpen(window.innerWidth >= OVERLAY_VIEWPORT && (stored === null || stored === "1"));
+		// Default: open (first run introduces the sidebar); compact layout
+		// overlays the content instead of sitting inline.
+		setOpen(!matchesCompactLayout() && (stored === null || stored === "1"));
 		setMounted(true);
 		return () => off?.();
 	}, []);
 	useEffect(() => {
-		if (window.innerWidth < OVERLAY_VIEWPORT) setOpen(false);
+		if (matchesCompactLayout()) setOpen(false);
 	}, [pathname]);
 
 	// Narrow-window auto-close/auto-restore (see SIDEBAR_AUTOCLOSE note):
@@ -460,7 +453,7 @@ function SessionsSidebar() {
 	const { open, toggle } = useSidebar();
 	const closeDrawer = useCallback(() => {
 		if (!open) return;
-		const overlay = phoneOverlayViewport();
+		const overlay = matchesCompactLayout();
 		toggle();
 		if (overlay) restoreDrawerTriggerFocus();
 	}, [open, toggle]);
@@ -468,7 +461,7 @@ function SessionsSidebar() {
 		if (!open) return;
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key !== "Escape" || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-			if (!phoneOverlayViewport()) return;
+			if (!matchesCompactLayout()) return;
 			// A menu/dialog above the drawer owns the first Escape.
 			if (document.querySelector('[role="dialog"], [role="menu"], [data-lh-menu]')) return;
 			event.preventDefault();

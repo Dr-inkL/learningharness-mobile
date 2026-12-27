@@ -7,7 +7,7 @@ import { useMemo, useState, type KeyboardEvent } from "react";
 import type { ArtifactPartProps, LhViewPart } from "@/src/core";
 import { storedReadContent, toolResultImages } from "../stored-read-images";
 import { SubmittedImages } from "../submitted-images";
-import { usePhoneFormFactor } from "../phone-form-factor";
+import { useKeyboardShortcuts } from "../ui/hint";
 
 /**
  * The generic tool-call card (sources v1, 2026-09-19): a quiet, collapsed
@@ -100,7 +100,6 @@ function toolTraceKey(event: KeyboardEvent<HTMLDetailsElement>, hasReadImage: bo
 
 function ToolCallTrace({ part: p, tool, arg }: { part: ToolCallPart; tool: string; arg: string }) {
 	const [open, setOpen] = useState(false);
-	const phone = usePhoneFormFactor();
 	const failed = p.state === "output-error" || typeof p.errorText === "string";
 	const readContent = tool === "read" && !failed && p.state === "output-available" ? storedReadContent(p) : undefined;
 	const hasReadImage = Array.isArray(readContent) && readContent.some(block => block?.type === "image");
@@ -111,6 +110,7 @@ function ToolCallTrace({ part: p, tool, arg }: { part: ToolCallPart; tool: strin
 		: null);
 	const hasPayload = p.input != null || out != null || typeof p.errorText === "string";
 	const shortcuts = [hasPayload ? "ArrowRight" : "", images.length > 0 ? "ArrowDown ArrowUp" : ""].filter(Boolean).join(" ");
+	const shortcutAttr = useKeyboardShortcuts(shortcuts || undefined);
 	return (
 		<details
 			data-testid="tool-call-card"
@@ -119,7 +119,7 @@ function ToolCallTrace({ part: p, tool, arg }: { part: ToolCallPart; tool: strin
 			onToggle={tool === "read" ? event => { if (event.target === event.currentTarget) setOpen(event.currentTarget.open); } : undefined}
 			onKeyDown={event => toolTraceKey(event, hasReadImage)}
 		>
-			<TranscriptSummary aria-keyshortcuts={phone ? undefined : shortcuts || undefined}>
+			<TranscriptSummary aria-keyshortcuts={shortcutAttr}>
 				<span className={`font-medium uppercase tracking-wide ${failed ? "text-error" : ""}`}>
 					{tool}
 				</span>
@@ -145,9 +145,9 @@ function ToolCallTrace({ part: p, tool, arg }: { part: ToolCallPart; tool: strin
 }
 
 function ToolPayload({ kind, children }: { kind: "Input" | "Output" | "Error"; children: string }) {
-	const phone = usePhoneFormFactor();
+	const shortcutAttr = useKeyboardShortcuts("ArrowLeft ArrowRight");
 	return <OverlayScrollArea role="region" aria-label={`Tool ${kind.toLowerCase()}`} data-tool-payload="" tabIndex={0}
-		aria-keyshortcuts={phone ? undefined : "ArrowLeft ArrowRight"}
+		aria-keyshortcuts={shortcutAttr}
 		areaClassName={`lh-tool-payload min-w-0 flex-none overflow-hidden ${kind === "Input" ? "max-h-32" : "max-h-64"}`}
 		className={`select-text outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring ${kind === "Error" ? "text-error" : "text-(--lh-transcript-quiet)"}`}>
 		<pre className="whitespace-pre-wrap wrap-anywhere p-1.5 font-mono text-[11px] leading-relaxed">{children}</pre>

@@ -10,7 +10,7 @@ import { scrollSessionTarget, type SessionScrollContext } from "@/components/ses
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { hasLegacyInteractionForeground, isInteractionScopeEligible } from "./plugin-input-focus";
 import { rightPanelOrigin } from "./right-panel-state";
-import { keyboardHintLabel, usePhoneFormFactor } from "./phone-form-factor";
+import { useKeyboardHintLabel } from "./ui/hint";
 
 export const SESSION_FIND_HIGHLIGHT = "lh-session-find";
 export const SESSION_FIND_ACTIVE_HIGHLIGHT = "lh-session-find-active";
@@ -63,7 +63,9 @@ export function SessionFind({ scopeRef, scrollContextRef }: {
 	scrollContextRef: RefObject<SessionScrollContext | null>;
 }) {
 	const controller = useOptionalInteractionLayers();
-	const phone = usePhoneFormFactor();
+	const previousMatchTitle = useKeyboardHintLabel("Previous match", "shift+enter");
+	const nextMatchTitle = useKeyboardHintLabel("Next match", "enter");
+	const closeFindTitle = useKeyboardHintLabel("Close Find", "escape");
 	const [open, setOpen] = useState(false);
 	const [query, setQuery] = useState("");
 	const [result, setResult] = useState({ index: -1, count: 0 });
@@ -193,15 +195,15 @@ export function SessionFind({ scopeRef, scrollContextRef }: {
 			<output aria-live="polite" data-testid="session-find-count" className="shrink-0 text-xs tabular-nums text-muted-foreground">
 				{query ? `${result.index + 1}/${result.count}` : ""}
 			</output>
-			<button type="button" aria-label="Previous match" title={keyboardHintLabel("Previous match", "Shift+Enter", phone)} className={buttonClass}
+			<button type="button" aria-label="Previous match" title={previousMatchTitle} className={buttonClass}
 				disabled={!result.count} onMouseDown={(event) => event.preventDefault()} onClick={() => step(-1)}>
 				<ChevronUpIcon className="size-4" aria-hidden />
 			</button>
-			<button type="button" aria-label="Next match" title={keyboardHintLabel("Next match", "Enter", phone)} className={buttonClass}
+			<button type="button" aria-label="Next match" title={nextMatchTitle} className={buttonClass}
 				disabled={!result.count} onMouseDown={(event) => event.preventDefault()} onClick={() => step(1)}>
 				<ChevronDownIcon className="size-4" aria-hidden />
 			</button>
-			<button type="button" aria-label="Close Find" title={keyboardHintLabel("Close Find", "Esc", phone)} className={buttonClass} onClick={close}>
+			<button type="button" aria-label="Close Find" title={closeFindTitle} className={buttonClass} onClick={close}>
 				<XIcon className="size-4" aria-hidden />
 			</button>
 		</div>

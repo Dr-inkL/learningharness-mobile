@@ -2,6 +2,18 @@
 
 本仓库基于 LearnHarness `v0.9.3`（Amos Blomqvist）与 LearnHarness for Android（Vyas Devgna，commit `23b7d4c1`）整合；来源与许可证详见 [SOURCE.md](SOURCE.md)。
 
+## 0.9.3-android.13（versionCode 90313）
+
+- 修复手机/窄屏布局下侧边栏抽屉在点击会话（路由变化）后不自动收起的问题：compact layout 判定现在读取实时 `window.matchMedia`，修复 90312 内部候选中的回归。
+- 内部重构（不改变功能、界面文案与中文语言层）：
+  - 手机形态判定收敛到 `components/phone-form-factor.ts` 单一模块（`phone` 短边 ≤480 与 `compact layout` 宽 ≤767 两个命名判定）。
+  - 题目角色与到达状态统一由 `src/core/question-core.ts` 分类器决定（native / plugin、fresh / queued）。
+  - 快捷键提示统一由 `components/ui/hint.tsx` 负责，手机端不渲染快捷键后缀、内联提示与 `aria-keyshortcuts`。
+  - 服务商 Key 编辑行抽成共享 `key-editor` module，内联编辑器与 Add-provider 行共用同一实现。
+  - 手机设置弹窗样式合并为单一 `@media (max-width: 767px)` 块；开关 48px 触控几何改由 `Toggle` 的 `.lh-toggle` class 管理并移除 `!important`。
+- 90312 为内部候选版本，未公开发布，其改动包含在 90313 中。
+- 安装包：`learnharness-selfhost-0.9.3-android.13-release.apk`（90,564,239 字节，SHA-256 `825c66b719da924b060b572012b3aa80fe1867c24b6d7fea6abc96527100219f`）；applicationId 保持 `ai.learnharness.android.selfhost`，可覆盖升级并保留已有学习数据。
+
 ## 0.9.3-android.11（versionCode 90311）
 
 - Android 桌面显示名由「LearnHarness 自建版」改为「LearningHarness 移动版」。
